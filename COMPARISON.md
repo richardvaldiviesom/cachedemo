@@ -2,130 +2,131 @@
 
 This document shows the key differences between the two caching implementations.
 
-## Code Comparison
+## Code Architecture Comparison
 
-### Cache Storage
+### File Structure
 
 #### useRef Implementation
-```typescript
-// Manual cache storage
-interface CacheEntry {
-  data: ApiData;
-  cachedAt: number;
-}
-
-const cacheRef = useRef<CacheEntry | null>(null);
+```
+app/
+└── page.tsx (293 lines)  # Everything in one file
 ```
 
-#### React Query Implementation
-```typescript
-// React Query handles storage internally
-const { data } = useQuery({
-  queryKey: ['apiData'],
-  queryFn: fetchData,
-  staleTime: 10000,
-});
-// No manual cache management needed!
+#### React Query Implementation (Refactored)
+```
+app/
+├── page.tsx (60 lines)                      # Clean composition
+├── hooks/
+│   ├── useCacheData.ts (162 lines)          # Cache logic
+│   └── useCountdown.ts (57 lines)           # Timer logic
+└── components/
+    ├── CacheStrategySelector.tsx (63 lines)
+    ├── CacheControls.tsx (62 lines)
+    ├── CountdownTimer.tsx (32 lines)
+    └── DataDisplay.tsx (97 lines)
 ```
 
 ---
 
-### Fetching Logic
+## Code Comparison
 
-#### useRef Implementation (Lines of Code: ~70)
+### Main Page Complexity
+
+#### useRef Implementation (293 lines)
 ```typescript
-const fetchData = async () => {
-  setLoading(true);
-  const now = Date.now();
-  let shouldFetch = true;
-  let usingCached = false;
+export default function Home() {
+  // 50+ lines of state declarations
+  const [cacheStrategy, setCacheStrategy] = useState(...);
+  const [currentData, setCurrentData] = useState(...);
+  const [previousData, setPreviousData] = useState(...);
+  const [loading, setLoading] = useState(false);
+  const [fetchCount, setFetchCount] = useState(0);
+  const [cacheInfo, setCacheInfo] = useState('');
+  const cacheRef = useRef(null);
   
-  // Manual cache checking
-  if (cacheRef.current) {
-    const timeSinceCached = (now - cacheRef.current.cachedAt) / 1000;
-    
-    switch (cacheStrategy) {
-      case 'no-cache':
-        shouldFetch = true;
-        break;
-      case 'force-cache':
-        shouldFetch = false;
-        usingCached = true;
-        break;
-      case 'revalidate-10':
-        if (timeSinceCached < 10) {
-          shouldFetch = false;
-          usingCached = true;
-        }
-        break;
-      case 'revalidate-30':
-        if (timeSinceCached < 30) {
-          shouldFetch = false;
-          usingCached = true;
-        }
-        break;
-    }
-  }
+  // 70+ lines of fetch logic
+  const fetchData = async () => { ... };
   
-  try {
-    let data: ApiData;
-    
-    if (!shouldFetch && usingCached && cacheRef.current) {
-      // Use cached data
-      data = cacheRef.current.data;
-    } else {
-      // Fetch fresh data
-      const response = await fetch('/api/data', {
-        cache: 'no-store',
-      });
-      data = await response.json();
-      
-      // Update cache
-      cacheRef.current = {
-        data,
-        cachedAt: Date.now(),
-      };
-      
-      setFetchCount(prev => prev + 1);
-    }
-    
-    setPreviousData(currentData);
-    setCurrentData(data);
-  } catch (error) {
-    console.error('Error fetching data:', error);
-  } finally {
-    setLoading(false);
-  }
-};
+  // 30+ lines of cache info calculation
+  const getCacheInfo = () => { ... };
+  
+  // 140+ lines of JSX
+  return ( ... );
+}
 ```
 
-#### React Query Implementation (Lines of Code: ~15)
+#### React Query Implementation (60 lines)
 ```typescript
-// Determine staleTime based on cache strategy
-const getStaleTime = () => {
-  switch (cacheStrategy) {
-    case 'no-cache': return 0;
-    case 'force-cache': return Infinity;
-    case 'revalidate-10': return 10 * 1000;
-    case 'revalidate-30': return 30 * 1000;
-  }
-};
+export default function Home() {
+  const [cacheStrategy, setCacheStrategy] = useState('no-cache');
+  
+  // One line - all logic in custom hook!
+  const cacheData = useCacheData(cacheStrategy);
+  const countdown = useCountdown(cacheStrategy, ...);
 
-// React Query handles everything!
-const { data, isLoading, refetch, dataUpdatedAt, isFetching } = useQuery({
-  queryKey: ['apiData'],
-  queryFn: async () => {
-    const response = await fetch('/api/data', { cache: 'no-store' });
-    return response.json();
-  },
-  staleTime: getStaleTime(),
-  enabled: false,
-});
+  return (
+    <div>
+      <CacheStrategySelector {...} />
+      <CacheControls {...} />
+      <DataDisplay {...} />
+    </div>
+  );
+}
+```
 
-const handleFetch = () => {
-  if (currentData) setPreviousData(currentData);
-  refetch();
-};
+---
+
+### Custom Hook Benefits
+
+#### useCacheData Hook (Reusable)
+```typescript
+// All cache logic in one place
+export function useCacheData(cacheStrategy: CacheStrategy) {
+  const queryClient = useQueryClient();
+  // Fetch logic, state management, cache checking
+  // 162 lines of encapsulated, testable logic
+  
+  return {
+    fetchCount,
+    currentData,
+    previousData,
+    isLoading,
+    handleFetch,
+    clearCache,
+    getCacheInfo,
+  };
+}
+
+// Use anywhere in your app
+const cache = useCacheData('revalidate-10');
+```
+
+---
+
+### Component Isolation
+
+#### Before (All in page.tsx)
+```typescript
+// 293 lines mixing:
+// - State management
+// - Business logic
+// - UI components
+// - Event handlers
+// - Cache calculations
+```
+
+#### After (Separated Components)
+```typescript
+// CacheStrategySelector.tsx - 63 lines
+// Only handles strategy selection UI
+
+// CountdownTimer.tsx - 32 lines  
+// Only displays countdown
+
+// DataDisplay.tsx - 97 lines
+// Only shows current/previous data
+
+// Each component has ONE job!
 ```
 
 ---
@@ -209,10 +210,15 @@ const clearCache = () => {
 
 ## Feature Matrix
 
-| Feature | useRef | React Query |
-|---------|---------|-------------|
+| Feature | useRef | React Query (Refactored) |
+|---------|---------|--------------------------|
 | **Setup Complexity** | Low | Medium |
-| **Code Lines** | 293 lines | 434 lines (with timer) |
+| **Main File Lines** | 293 lines | 60 lines ✅ |
+| **Total Lines** | 293 lines | 533 lines (organized) |
+| **File Organization** | ❌ Single file | ✅ Modular structure |
+| **Code Reusability** | ❌ None | ✅ High (hooks + components) |
+| **Testability** | ⚠️ Difficult | ✅ Easy (isolated units) |
+| **Maintainability** | ⚠️ Hard to modify | ✅ Easy to modify |
 | **Manual Cache Management** | ✅ Required | ❌ Automatic |
 | **Loading States** | Manual | Automatic |
 | **Error Handling** | Manual | Automatic |
@@ -377,17 +383,38 @@ Both are virtually identical for simple cases.
 
 ---
 
-## New in React Query Version: Live Countdown Timer ⏱️
+## New in React Query Version: Professional Architecture 🏗️
 
-The React Query implementation now includes a **real-time countdown timer** that:
+The React Query implementation showcases **production-ready architecture**:
 
-- Shows remaining seconds until cache expires (for 10s/30s strategies)
-- Turns **green and pulses** when cache is ready to refresh
-- Provides instant visual feedback on cache status
-- Updates every second automatically
-- Only shows for time-based revalidation strategies
+### 1. **Custom Hooks Pattern**
+- `useCacheData` - Encapsulates all cache logic (162 lines)
+- `useCountdown` - Manages timer state (57 lines)
+- Reusable across entire application
 
-This feature demonstrates how React Query's cache state can be monitored in real-time, providing users with clear visibility into when data will be refreshed.
+### 2. **Component Composition**
+- `CacheStrategySelector` - Strategy UI (63 lines)
+- `CacheControls` - Actions and status (62 lines)
+- `CountdownTimer` - Live countdown (32 lines)
+- `DataDisplay` - Data visualization (97 lines)
+
+### 3. **Separation of Concerns**
+- **Hooks**: Business logic and state
+- **Components**: Presentation and UI
+- **Page**: Composition and layout (only 60 lines!)
+
+### 4. **Benefits**
+- ✅ Easy to test individual pieces
+- ✅ Simple to add new features
+- ✅ Components reusable in other projects
+- ✅ Clear code organization
+- ✅ Professional development practices
+
+### 5. **Live Countdown Timer** ⏱️
+- Shows remaining seconds until cache expires
+- Turns **green and pulses** when ready to refresh
+- Isolated in `useCountdown.ts` hook
+- Can be reused anywhere in the app
 
 ## Conclusion
 

@@ -43,9 +43,19 @@ Download the package from another machine and copy to `node_modules/@tanstack/re
 - `app/providers.tsx` - QueryClientProvider wrapper component
 
 ### 2. **Modified Files**
-- `app/layout.tsx` - Now wraps app with React Query provider
-- `app/page.tsx` - Completely rewritten to use React Query with live countdown timer
+- `app/layout.tsx` - Wraps app with React Query provider
+- `app/page.tsx` - Main page (60 lines) - clean composition layer
 - `package.json` - Added `@tanstack/react-query` dependency
+
+### 3. **New Hooks**
+- `app/hooks/useCacheData.ts` - Custom hook managing all cache logic (162 lines)
+- `app/hooks/useCountdown.ts` - Countdown timer logic (57 lines)
+
+### 4. **New Components**
+- `app/components/CacheStrategySelector.tsx` - Strategy selection UI (63 lines)
+- `app/components/CacheControls.tsx` - Fetch/clear buttons and status (62 lines)
+- `app/components/CountdownTimer.tsx` - Live countdown display (32 lines)
+- `app/components/DataDisplay.tsx` - Current and previous data display (97 lines)
 
 ## Key Differences from useRef Implementation
 
@@ -71,52 +81,71 @@ const { data, refetch } = useQuery({
 });
 ```
 
-## React Query Benefits
+## Code Architecture Benefits
 
-### 1. **Automatic Stale-While-Revalidate**
+### 1. **Reusable Custom Hooks**
 ```typescript
-staleTime: 10 * 1000  // Data is fresh for 10 seconds
+// useCacheData.ts - Encapsulates all cache logic
+export function useCacheData(cacheStrategy: CacheStrategy) {
+  const queryClient = useQueryClient();
+  // All fetch, cache, and state management here
+  return { fetchCount, currentData, handleFetch, ... };
+}
+
+// Use anywhere in your app
+const cache = useCacheData('revalidate-10');
 ```
-React Query automatically:
-- Serves cached data instantly
-- Refetches in background when stale
-- Updates UI when fresh data arrives
 
-### 2. **Smart Request Deduplication**
-If multiple components request the same data simultaneously, React Query makes only ONE API call.
+### 2. **Isolated Components**
+Each component has a single responsibility:
+- `CacheStrategySelector` - Only handles strategy selection
+- `CountdownTimer` - Only displays countdown
+- `DataDisplay` - Only shows current/previous data
 
-### 3. **Built-in Loading States**
+### 3. **Easy Testing**
 ```typescript
-const { data, isLoading, isFetching, isError } = useQuery(...)
+// Test hooks independently
+import { renderHook } from '@testing-library/react';
+const { result } = renderHook(() => useCacheData('no-cache'));
+
+// Test components in isolation
+render(<CountdownTimer countdown={10} />);
 ```
-No need to manually manage loading states!
 
-### 4. **Automatic Background Refetching**
-- Refetch on window focus
-- Refetch on reconnect
-- Interval-based refetching
-- All configurable!
+### 4. **Maintainability**
+- Bug in countdown? Check `useCountdown.ts` only
+- Need to change UI? Modify specific component
+- Cache logic issue? Look at `useCacheData.ts`
 
-### 5. **Cache Management**
+### 5. **Scalability**
+Add new features without touching existing code:
 ```typescript
-queryClient.invalidateQueries({ queryKey: ['apiData'] });
-queryClient.removeQueries({ queryKey: ['apiData'] });
-queryClient.getQueryState(queryKey); // Check cache status
-```
-Powerful cache invalidation strategies built-in.
+// Add new cache strategy
+const cache = useCacheData('revalidate-5'); // Just works!
 
-### 6. **Real-Time Cache Monitoring**
-```typescript
-useEffect(() => {
-  const interval = setInterval(() => {
-    const queryState = queryClient.getQueryState(queryKey);
-    const dataAge = Date.now() - queryState.dataUpdatedAt;
-    // Update countdown display
-  }, 1000);
-  return () => clearInterval(interval);
-}, [queryKey]);
+// Add new component
+<CacheStatistics data={cacheData} /> // Compose easily
 ```
-Monitor cache state in real-time with live updates.
+
+## React Query Integration
+
+### Automatic Cache Management
+```typescript
+// React Query handles staleness automatically
+queryClient.fetchQuery({
+  queryKey: ['apiData', strategy],
+  queryFn: fetchData,
+  staleTime: getStaleTime(),
+});
+```
+
+### Real-Time Cache Monitoring
+```typescript
+// useCountdown.ts monitors cache state
+const queryState = queryClient.getQueryState(queryKey);
+const dataAge = Date.now() - queryState.dataUpdatedAt;
+const remaining = staleTime - dataAge;
+```
 
 ## How It Works
 

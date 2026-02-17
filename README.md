@@ -76,8 +76,10 @@ This project includes two different caching implementations on separate branches
 ### `usereactquery` Branch - React Query Implementation
 - Production-ready caching with **React Query (TanStack Query)**
 - ✨ **Live countdown timer** showing when cache expires
-- Automatic cache management
-- Built-in features: retry logic, request deduplication, background refetch
+- 🏗️ **Professional architecture** with custom hooks and components
+- 📦 **Modular structure**: 60-line main page, reusable components
+- ✅ **Testable**: Isolated hooks and components
+- 🔄 **Automatic**: retry logic, request deduplication, background refetch
 - Industry-standard approach for production apps
 
 To try the React Query version:
