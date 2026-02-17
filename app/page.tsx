@@ -114,7 +114,10 @@ export default function Home() {
   };
 
   // Determine badge: "Changed" if value is different from previous, "Same as before" if value is same
-  const showChanged = !previousData || (currentData && previousData && currentData.value !== previousData.value);
+  const showChanged: boolean = 
+    previousData === null ? true : 
+    currentData === null ? false :
+    currentData.value !== previousData.value;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-8">
