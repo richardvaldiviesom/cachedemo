@@ -62,3 +62,36 @@ npm run dev
 4. **Use Clear Cache**: Click "Clear Cache" to reset and start fresh testing
 
 Try fetching data multiple times with each strategy to see how they behave differently!
+
+## Alternative Implementations
+
+This project has **three branches** demonstrating different caching approaches:
+
+### Main Branch (Current) - `useRef` Implementation
+- Manual client-side cache using React's `useRef`
+- **Best for**: Learning caching concepts
+- Simple, no external dependencies
+
+### `usereactquery` Branch - React Query (Client-Side)
+- Production-ready with **React Query (TanStack Query)**
+- ✨ Live countdown timer
+- 🏗️ Professional architecture (60-line main page)
+- **Best for**: Production client-side caching
+
+### `servercaching` Branch - Server Components (Server-Side) ⚡
+- **Next.js Server Components** with built-in caching
+- 🚀 Highest performance - server-side shared cache
+- 🌐 SEO-friendly, zero client JavaScript for caching
+- **Best for**: Production server-side caching (fastest!)
+
+```bash
+# Try React Query version
+git checkout usereactquery
+npm install && npm run dev
+
+# Try Server Caching version
+git checkout servercaching
+npm run dev
+```
+
+See `README-REACT-QUERY.md`, `README-SERVER-CACHING.md`, and `COMPARISON.md` for details.
