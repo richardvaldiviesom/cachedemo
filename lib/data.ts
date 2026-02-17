@@ -9,51 +9,10 @@ export interface ApiData {
 
 export type CacheStrategy = 'no-cache' | 'force-cache' | 'revalidate-10' | 'revalidate-30';
 
-// In-memory cache for demonstration (works in dev mode)
-const cache = new Map<string, { data: ApiData; cachedAt: number }>();
-
-// Clear specific cache entry
-export function clearCacheForStrategy(strategy: string) {
-  const cacheKey = `data-${strategy}`;
-  cache.delete(cacheKey);
-}
-
-// Server-side data fetching with different cache strategies
-export async function fetchDataWithStrategy(strategy: CacheStrategy): Promise<ApiData> {
+// Base fetch function that always gets fresh data from API
+async function fetchFromApi(): Promise<ApiData> {
   const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/data';
-  const cacheKey = `data-${strategy}`;
   
-  // Check manual cache first (for dev mode)
-  const cachedEntry = cache.get(cacheKey);
-  const now = Date.now();
-  
-  let shouldFetch = true;
-  
-  if (cachedEntry) {
-    const cacheAge = (now - cachedEntry.cachedAt) / 1000;
-    
-    switch (strategy) {
-      case 'no-cache':
-        shouldFetch = true; // Always fetch
-        break;
-      case 'force-cache':
-        shouldFetch = false; // Never fetch if cached
-        break;
-      case 'revalidate-10':
-        shouldFetch = cacheAge >= 10; // Fetch if older than 10s
-        break;
-      case 'revalidate-30':
-        shouldFetch = cacheAge >= 30; // Fetch if older than 30s
-        break;
-    }
-  }
-  
-  if (!shouldFetch && cachedEntry) {
-    // Return cached data
-    return cachedEntry.data;
-  }
-  
-  // Fetch fresh data
   const response = await fetch(url, {
     cache: 'no-store', // Always get fresh from API
   });
@@ -64,42 +23,70 @@ export async function fetchDataWithStrategy(strategy: CacheStrategy): Promise<Ap
   
   const data = await response.json();
   
-  const result: ApiData = {
+  return {
     ...data,
     fetchedAt: new Date().toISOString(),
   };
-  
-  // Store in cache
-  if (strategy !== 'no-cache') {
-    cache.set(cacheKey, {
-      data: result,
-      cachedAt: now,
-    });
-  }
-  
-  return result;
 }
 
-// Clear all cache entries
-export function clearAllCache() {
-  cache.clear();
-}
-
-// Alternative: Using Next.js unstable_cache for more control
-export const getCachedData = unstable_cache(
-  async (strategy: CacheStrategy) => {
-    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/data';
-    const response = await fetch(url, { cache: 'no-store' });
-    const data = await response.json();
-    
-    return {
-      ...data,
-      fetchedAt: new Date().toISOString(),
-    };
-  },
-  ['cached-data'], // Cache key
+// Production-ready cached fetch using Next.js Data Cache
+// This uses Next.js's built-in caching system with proper cache tags
+const getCachedForceCache = unstable_cache(
+  async () => fetchFromApi(),
+  ['api-data-force-cache'],
   {
-    revalidate: 10, // Can be overridden per call
-    tags: ['api-data'], // For cache invalidation
+    revalidate: false, // Never revalidate (force-cache)
+    tags: ['api-data', 'force-cache'],
   }
 );
+
+const getCachedRevalidate10 = unstable_cache(
+  async () => fetchFromApi(),
+  ['api-data-revalidate-10'],
+  {
+    revalidate: 10, // Revalidate every 10 seconds
+    tags: ['api-data', 'revalidate-10'],
+  }
+);
+
+const getCachedRevalidate30 = unstable_cache(
+  async () => fetchFromApi(),
+  ['api-data-revalidate-30'],
+  {
+    revalidate: 30, // Revalidate every 30 seconds
+    tags: ['api-data', 'revalidate-30'],
+  }
+);
+
+// Production-ready server-side data fetching with Next.js Data Cache
+export async function fetchDataWithStrategy(strategy: CacheStrategy): Promise<ApiData> {
+  console.log(`[fetchDataWithStrategy] Strategy: ${strategy}`);
+  
+  switch (strategy) {
+    case 'no-cache':
+      console.log(`  ⚡ Fetching fresh (no-cache)`);
+      return await fetchFromApi();
+      
+    case 'force-cache':
+      console.log(`  📦 Using Next.js Data Cache (force-cache)`);
+      return await getCachedForceCache();
+      
+    case 'revalidate-10':
+      console.log(`  📦 Using Next.js Data Cache (revalidate: 10s)`);
+      return await getCachedRevalidate10();
+      
+    case 'revalidate-30':
+      console.log(`  📦 Using Next.js Data Cache (revalidate: 30s)`);
+      return await getCachedRevalidate30();
+      
+    default:
+      return await fetchFromApi();
+  }
+}
+
+// Clear all cache entries using Next.js cache tags
+export function clearAllCache() {
+  console.log(`[clearAllCache] Revalidating all cache tags`);
+  // Note: In production, you'd use revalidateTag from 'next/cache'
+  // This is called from the Server Action which has access to revalidateTag
+}

@@ -1,19 +1,11 @@
-'use client';
-
-import { useRouter } from 'next/navigation';
 import { CacheStrategy } from '@/lib/data';
 
 interface CacheStrategySelectorProps {
   currentStrategy: CacheStrategy;
+  onStrategyChange: (strategy: CacheStrategy) => void;
 }
 
-export function CacheStrategySelector({ currentStrategy }: CacheStrategySelectorProps) {
-  const router = useRouter();
-
-  const handleStrategyChange = (strategy: CacheStrategy) => {
-    router.push(`/?strategy=${strategy}`);
-  };
-
+export function CacheStrategySelector({ currentStrategy, onStrategyChange }: CacheStrategySelectorProps) {
   return (
     <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
       <h2 className="text-xl font-semibold text-gray-700 mb-4">
@@ -21,7 +13,7 @@ export function CacheStrategySelector({ currentStrategy }: CacheStrategySelector
       </h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <button
-          onClick={() => handleStrategyChange('no-cache')}
+          onClick={() => onStrategyChange('no-cache')}
           className={`px-4 py-3 rounded-lg font-medium transition-all ${
             currentStrategy === 'no-cache'
               ? 'bg-indigo-600 text-white shadow-md'
@@ -31,7 +23,7 @@ export function CacheStrategySelector({ currentStrategy }: CacheStrategySelector
           No Cache
         </button>
         <button
-          onClick={() => handleStrategyChange('force-cache')}
+          onClick={() => onStrategyChange('force-cache')}
           className={`px-4 py-3 rounded-lg font-medium transition-all ${
             currentStrategy === 'force-cache'
               ? 'bg-indigo-600 text-white shadow-md'
@@ -41,7 +33,7 @@ export function CacheStrategySelector({ currentStrategy }: CacheStrategySelector
           Force Cache
         </button>
         <button
-          onClick={() => handleStrategyChange('revalidate-10')}
+          onClick={() => onStrategyChange('revalidate-10')}
           className={`px-4 py-3 rounded-lg font-medium transition-all ${
             currentStrategy === 'revalidate-10'
               ? 'bg-indigo-600 text-white shadow-md'
@@ -51,7 +43,7 @@ export function CacheStrategySelector({ currentStrategy }: CacheStrategySelector
           Revalidate 10s
         </button>
         <button
-          onClick={() => handleStrategyChange('revalidate-30')}
+          onClick={() => onStrategyChange('revalidate-30')}
           className={`px-4 py-3 rounded-lg font-medium transition-all ${
             currentStrategy === 'revalidate-30'
               ? 'bg-indigo-600 text-white shadow-md'

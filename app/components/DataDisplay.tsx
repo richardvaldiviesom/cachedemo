@@ -14,11 +14,11 @@ export function DataDisplay({ data, isFresh }: DataDisplayProps) {
         </h2>
         {isFresh ? (
           <span className="px-3 py-1 bg-green-100 text-green-800 text-sm font-medium rounded-full">
-            ✓ Fresh Data
+            ✓ Changed
           </span>
         ) : (
           <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-sm font-medium rounded-full">
-            📦 Cached Data
+            ⚠ Same as before (cached)
           </span>
         )}
       </div>
@@ -30,15 +30,9 @@ export function DataDisplay({ data, isFresh }: DataDisplayProps) {
           </span>
         </div>
         <div className="flex justify-between p-3 bg-gray-50 rounded">
-          <span className="font-medium text-gray-700">API Timestamp:</span>
+          <span className="font-medium text-gray-700">Timestamp:</span>
           <span className="text-sm text-gray-600 font-mono">
             {new Date(data.timestamp).toLocaleString()}
-          </span>
-        </div>
-        <div className="flex justify-between p-3 bg-gray-50 rounded">
-          <span className="font-medium text-gray-700">Fetched At:</span>
-          <span className="text-sm text-gray-600 font-mono">
-            {new Date(data.fetchedAt).toLocaleString()}
           </span>
         </div>
         <div className="flex justify-between p-3 bg-gray-50 rounded">
