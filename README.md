@@ -62,3 +62,29 @@ npm run dev
 4. **Use Clear Cache**: Click "Clear Cache" to reset and start fresh testing
 
 Try fetching data multiple times with each strategy to see how they behave differently!
+
+## Alternative Implementations
+
+This project includes two different caching implementations on separate branches:
+
+### Main Branch (Current) - `useRef` Implementation
+- Manual cache management using React's `useRef`
+- Perfect for learning caching concepts
+- No external dependencies
+- Simple and educational
+
+### `usereactquery` Branch - React Query Implementation
+- Production-ready caching with **React Query (TanStack Query)**
+- ✨ **Live countdown timer** showing when cache expires
+- Automatic cache management
+- Built-in features: retry logic, request deduplication, background refetch
+- Industry-standard approach for production apps
+
+To try the React Query version:
+```bash
+git checkout usereactquery
+npm install
+npm run dev
+```
+
+See `README-REACT-QUERY.md` and `COMPARISON.md` for detailed information about the differences.
