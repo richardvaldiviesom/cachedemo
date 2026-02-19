@@ -1,4 +1,4 @@
-import { unstable_cache } from 'next/cache';
+import { cacheLife, cacheTag } from 'next/cache';
 
 export interface ApiData {
   value: number;
@@ -29,64 +29,70 @@ async function fetchFromApi(): Promise<ApiData> {
   };
 }
 
-// Production-ready cached fetch using Next.js Data Cache
-// This uses Next.js's built-in caching system with proper cache tags
-const getCachedForceCache = unstable_cache(
-  async () => fetchFromApi(),
-  ['api-data-force-cache'],
-  {
-    revalidate: false, // Never revalidate (force-cache)
-    tags: ['api-data', 'force-cache'],
-  }
-);
+// Force cache - cached indefinitely
+async function getCachedForceCache(): Promise<ApiData> {
+  'use cache';
+  cacheTag('api-data', 'force-cache');
+  cacheLife({
+    stale: 31536000, // 1 year in seconds
+    revalidate: 31536000, // 1 year in seconds
+    expire: 31536000, // 1 year in seconds
+  });
+  
+  console.log('  [force-cache] Executing cached function');
+  return await fetchFromApi();
+}
 
-const getCachedRevalidate10 = unstable_cache(
-  async () => fetchFromApi(),
-  ['api-data-revalidate-10'],
-  {
-    revalidate: 10, // Revalidate every 10 seconds
-    tags: ['api-data', 'revalidate-10'],
-  }
-);
+// Revalidate every 10 seconds
+async function getCachedRevalidate10(): Promise<ApiData> {
+  'use cache';
+  cacheTag('api-data', 'revalidate-10');
+  cacheLife({
+    stale: 10, // Browser considers data stale after 10s
+    revalidate: 10, // Server revalidates after 10s
+    expire: 3600, // Hard expiry after 1 hour
+  });
+  
+  console.log('  [revalidate-10] Executing cached function');
+  return await fetchFromApi();
+}
 
-const getCachedRevalidate30 = unstable_cache(
-  async () => fetchFromApi(),
-  ['api-data-revalidate-30'],
-  {
-    revalidate: 30, // Revalidate every 30 seconds
-    tags: ['api-data', 'revalidate-30'],
-  }
-);
+// Revalidate every 30 seconds
+async function getCachedRevalidate30(): Promise<ApiData> {
+  'use cache';
+  cacheTag('api-data', 'revalidate-30');
+  cacheLife({
+    stale: 30, // Browser considers data stale after 30s
+    revalidate: 30, // Server revalidates after 30s
+    expire: 3600, // Hard expiry after 1 hour
+  });
+  
+  console.log('  [revalidate-30] Executing cached function');
+  return await fetchFromApi();
+}
 
-// Production-ready server-side data fetching with Next.js Data Cache
+// Production-ready server-side data fetching with Next.js 'use cache' directive
 export async function fetchDataWithStrategy(strategy: CacheStrategy): Promise<ApiData> {
   console.log(`[fetchDataWithStrategy] Strategy: ${strategy}`);
   
   switch (strategy) {
     case 'no-cache':
-      console.log(`  ⚡ Fetching fresh (no-cache)`);
+      console.log('  ⚡ Fetching fresh (no-cache)');
       return await fetchFromApi();
       
     case 'force-cache':
-      console.log(`  📦 Using Next.js Data Cache (force-cache)`);
+      console.log('  📦 Using cached version (force-cache)');
       return await getCachedForceCache();
       
     case 'revalidate-10':
-      console.log(`  📦 Using Next.js Data Cache (revalidate: 10s)`);
+      console.log('  📦 Using cached version (revalidate: 10s)');
       return await getCachedRevalidate10();
       
     case 'revalidate-30':
-      console.log(`  📦 Using Next.js Data Cache (revalidate: 30s)`);
+      console.log('  📦 Using cached version (revalidate: 30s)');
       return await getCachedRevalidate30();
       
     default:
       return await fetchFromApi();
   }
-}
-
-// Clear all cache entries using Next.js cache tags
-export function clearAllCache() {
-  console.log(`[clearAllCache] Revalidating all cache tags`);
-  // Note: In production, you'd use revalidateTag from 'next/cache'
-  // This is called from the Server Action which has access to revalidateTag
 }

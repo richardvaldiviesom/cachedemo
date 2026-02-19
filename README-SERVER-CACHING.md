@@ -1,334 +1,638 @@
 # Server-Side Caching Implementation
 
 > **Branch**: `servercaching`  
-> **Status**: Production-ready server-side caching with Next.js
+> **Status**: Production-ready server-side caching with Next.js **`use cache`** directive
 
-This branch demonstrates caching using **Next.js Server Components** and built-in server-side caching.
+This branch demonstrates caching using **Next.js Server Actions** with the modern **`use cache`** directive (Cache Components feature).
+
+## Requirements
+
+- **Next.js**: 16.1.6 or later (for `use cache` support)
+- **React**: 19.2.4 or later
+- **Node.js**: 18+ recommended
+
+```bash
+npm install next@16.1.6 react@latest react-dom@latest
+```
+
+## Configuration
+
+Enable Cache Components in `next.config.ts`:
+
+```typescript
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  cacheComponents: true, // Required for 'use cache'
+};
+
+export default nextConfig;
+```
+
+## Getting Started
+
+1. **Checkout the branch**:
+```bash
+git checkout servercaching
+```
+
+2. **Install dependencies**:
+```bash
+npm install
+```
+
+3. **Start dev server**:
+```bash
+npm run dev
+```
+
+4. **Build for production**:
+```bash
+npm run build
+npm start
+```
+
+5. **Open**: [http://localhost:3000](http://localhost:3000)
 
 ## ✨ Features
 
-- **Server Components**: Data fetching happens on the server
-- **Server-Side Cache**: Shared cache across all users
+- **Modern Caching API**: Uses Next.js 16+ **`use cache`** directive (stable, production-ready!)
+- **Cache Components**: Enabled with `cacheComponents: true` config
+- **Server Actions**: Data fetching via server actions
+- **Persistent Cache**: Survives server restarts, works in serverless
+- **Cache Tags & Cache Life**: Granular cache invalidation with `cacheTag()` and `cacheLife()`
+- **Client State Management**: Tracks previous/current data like React Query
 - **Live Countdown Timer**: Shows remaining seconds until cache expires ⏱️
-- **Cache Status Labels**: Visual indicators for fresh vs cached data
-- **Zero Client JavaScript**: Minimal JS only for countdown timer
-- **Built-in Next.js Caching**: Uses native `fetch()` caching
+- **Visual Feedback**: "✓ Changed" vs "⚠ Same as before (cached)" badges
+- **API Call Counter**: Shows actual number of API calls made
 - **Multiple Strategies**: No cache, force cache, time-based revalidation
-- **Server Actions**: For cache invalidation
+- **Suspense Boundary**: Properly configured for Next.js 16 prerendering
 
-## Key Differences from Client-Side Caching
+## Key Differences from React Query Branch
 
-### Client-Side (React Query / useRef)
-- Cache stored in browser (per user)
-- Requires JavaScript to run
-- Each user has their own cache
-- Cache cleared on page refresh
-- Good for: User-specific data
+### React Query (`usereactquery`)
+- ✅ Cache stored in **browser memory** (per user)
+- ✅ Client-side state management
+- ✅ Works perfectly with all caching strategies
+- ✅ Easy to implement and debug
+- ❌ Cache cleared on page refresh
+- ❌ Each user has separate cache
+- **Good for**: User-specific data, dashboards, SPAs
 
-### Server-Side (Next.js)
-- Cache stored on server (shared)
-- Works without JavaScript
-- All users share the cache
-- Cache persists across page loads
-- Good for: Public data, better performance
+### Server Caching (`servercaching` - this branch)
+- ✅ Cache stored on **server** (shared across all users)
+- ✅ Client-side state management (like React Query)
+- ✅ **Production-ready** with `use cache` directive (Next.js 16+)
+- ✅ Persistent cache (survives restarts)
+- ✅ Works in serverless environments
+- ✅ All users share the cache
+- ✅ Better performance for public data
+- **Good for**: Public data, blogs, product catalogs, APIs
 
 ## Architecture
 
 ```
+next.config.ts                    # Enable cacheComponents: true
+
 lib/
-└── data.ts                    # Server-side fetch functions
+└── data.ts                       # Production-ready 'use cache' functions
 
 app/
-├── page.tsx                   # Server Component (async)
-├── actions.ts                 # Server Actions for cache control
+├── layout.tsx                    # Root layout with Suspense boundary
+├── page.tsx                      # Client Component ('use client')
+├── actions.ts                    # Server Actions for data fetching
 └── components/
-    ├── StrategySelector.tsx   # Links to different strategies (Server)
-    ├── DataCard.tsx           # Data display (Server)
-    ├── CacheInfo.tsx          # Cache status + countdown (Client)
-    └── RefreshButton.tsx      # Refresh button (Client)
+    ├── CacheStrategySelector.tsx # Strategy buttons (Client)
+    ├── CacheControls.tsx         # Fetch/Clear buttons + info (Client)
+    ├── CountdownTimer.tsx        # Timer display (Client)
+    └── DataDisplay.tsx           # Data display with badge (Client)
 ```
 
 ## How It Works
 
-### 1. Server Component with Async Data Fetching
+### 1. Client Component with Server Actions
 
 ```typescript
-// app/page.tsx - Server Component (no 'use client')
-export default async function Home({ searchParams }: PageProps) {
-  // Next.js 15+ requires awaiting searchParams
-  const params = await searchParams;
-  const strategy = params.strategy || 'no-cache';
-  
-  // Data fetched on the server!
-  const data = await fetchDataWithStrategy(strategy);
-  
-  return <div>{data.value}</div>;
+// app/page.tsx - Client Component
+'use client';
+
+export default function Home() {
+  const [cacheStrategy, setCacheStrategy] = useState('no-cache');
+  const [currentData, setCurrentData] = useState(null);
+  const [previousData, setPreviousData] = useState(null);
+
+  const handleFetch = async () => {
+    // Call Server Action
+    const data = await fetchData(cacheStrategy);
+    
+    setPreviousData(currentData);
+    setCurrentData(data);
+  };
+
+  return (
+    <button onClick={handleFetch}>Fetch Data</button>
+  );
 }
 ```
 
-### 2. Next.js Fetch Caching
+### 2. Server Actions for Data Fetching
 
 ```typescript
-// lib/data.ts
-export async function fetchDataWithStrategy(strategy: CacheStrategy) {
-  let fetchOptions: RequestInit = {};
-  
-  switch (strategy) {
-    case 'no-cache':
-      fetchOptions = { cache: 'no-store' };
-      break;
-    case 'force-cache':
-      fetchOptions = { cache: 'force-cache' };
-      break;
-    case 'revalidate-10':
-      fetchOptions = { next: { revalidate: 10 } };
-      break;
-  }
-  
-  const response = await fetch(url, fetchOptions);
-  return response.json();
-}
-```
-
-### 3. Cache Invalidation with Server Actions
-
-```typescript
-// app/actions.ts
+// app/actions.ts - Server Actions
 'use server';
 
-export async function refreshData(strategy: string) {
-  revalidatePath(`/?strategy=${strategy}`);
+export async function fetchData(strategy: CacheStrategy) {
+  // Calls the production-ready cache function
+  const data = await fetchDataWithStrategy(strategy);
+  return data;
+}
+
+export async function clearCache() {
+  // Clear cache using Next.js cache tags
+  // Next.js 16 requires 2 arguments: (tag, profile)
+  // Using 'max' profile for stale-while-revalidate (recommended)
+  revalidateTag('api-data', 'max');
+  revalidateTag('force-cache', 'max');
+  revalidateTag('revalidate-10', 'max');
+  revalidateTag('revalidate-30', 'max');
 }
 ```
+
+### 3. Modern Caching with `use cache` Directive
+
+```typescript
+// lib/data.ts - Next.js Cache Components
+import { cacheLife, cacheTag } from 'next/cache';
+
+// Base fetch function
+async function fetchFromApi(): Promise<ApiData> {
+  const response = await fetch(url, { cache: 'no-store' });
+  return response.json();
+}
+
+// Force cache - cached indefinitely
+async function getCachedForceCache(): Promise<ApiData> {
+  'use cache'; // Modern cache directive!
+  cacheTag('api-data', 'force-cache');
+  cacheLife({
+    stale: 31536000, // 1 year (effectively forever)
+    revalidate: 31536000, // 1 year
+    expire: 31536000, // 1 year
+  });
+  
+  return await fetchFromApi();
+}
+
+// Revalidate every 10 seconds
+async function getCachedRevalidate10(): Promise<ApiData> {
+  'use cache';
+  cacheTag('api-data', 'revalidate-10');
+  cacheLife({
+    stale: 10, // Browser stale time
+    revalidate: 10, // Server revalidate time
+    expire: 3600, // Hard expiry
+  });
+  
+  return await fetchFromApi();
+}
+
+// Strategy router
+export async function fetchDataWithStrategy(strategy: CacheStrategy) {
+  switch (strategy) {
+    case 'no-cache':
+      return await fetchFromApi(); // Direct call
+    case 'force-cache':
+      return await getCachedForceCache(); // Cached forever
+    case 'revalidate-10':
+      return await getCachedRevalidate10(); // Cached 10s
+    // ...
+  }
+}
+```
+
+## Why `use cache` over `unstable_cache`?
+
+The modern `use cache` directive (Next.js 16+) is **cleaner and more powerful** than the older `unstable_cache`:
+
+### Old Way (`unstable_cache`)
+```typescript
+const getCached = unstable_cache(
+  async () => fetchFromApi(),
+  ['cache-key'],
+  { revalidate: 10, tags: ['api-data'] }
+);
+```
+❌ Wrapper function syntax  
+❌ Manual cache key management  
+❌ "unstable" naming (scary!)
+
+### New Way (`use cache`)
+```typescript
+async function getCached() {
+  'use cache';
+  cacheTag('api-data');
+  cacheLife({ revalidate: 10 });
+  return await fetchFromApi();
+}
+```
+✅ **Simple directive** (like 'use client', 'use server')  
+✅ **More readable** and intuitive  
+✅ **Automatic cache key** generation  
+✅ **Stable API** (production-ready)  
+✅ **Better TypeScript** support  
+✅ **More flexible** (file, component, or function level)
 
 ## Caching Strategies Explained
 
-### No Cache (`cache: 'no-store'`)
+### No Cache
 ```typescript
-fetch(url, { cache: 'no-store' })
+await fetchFromApi() // Direct API call (no 'use cache')
 ```
 - **Behavior**: Always fetches fresh data
+- **Cache**: None
 - **Use case**: Real-time data, user-specific data
 - **Performance**: Slowest (always hits API)
 
-### Force Cache (`cache: 'force-cache'`)
+### Force Cache
 ```typescript
-fetch(url, { cache: 'force-cache' })
+async function getCached() {
+  'use cache';
+  cacheLife({
+    stale: 31536000, // 1 year in seconds
+    revalidate: 31536000,
+    expire: 31536000,
+  });
+  return await fetchFromApi();
+}
 ```
-- **Behavior**: Caches indefinitely
-- **Use case**: Static data that rarely changes
+- **Behavior**: Caches for 1 year (effectively indefinitely)
+- **Cache**: Persistent (survives restarts)
+- **Use case**: Static content, rarely changing data
 - **Performance**: Fastest after first fetch
+- **Note**: Use numeric values; string profiles like 'forever' are not built-in
 
-### Time-Based Revalidation (`next: { revalidate: N }`)
+### Revalidate 10s / 30s
 ```typescript
-fetch(url, { next: { revalidate: 10 } })
+async function getCached() {
+  'use cache';
+  cacheLife({
+    stale: 10, // Browser considers stale after 10s
+    revalidate: 10, // Server revalidates after 10s
+  });
+  return await fetchFromApi();
+}
 ```
-- **Behavior**: Caches for N seconds, then revalidates
+- **Behavior**: Caches for N seconds, auto-refreshes after
+- **Cache**: Time-based expiration
 - **Use case**: Data that changes periodically
 - **Performance**: Fast within time window, fresh after
 
+## Production Deployment
+
+### ✅ Works On:
+- **Vercel** (uses Vercel Data Cache)
+- **Self-hosted** (uses filesystem cache)
+- **Docker** (with persistent volumes)
+- **AWS Lambda** (serverless)
+- **Azure Functions** (serverless)
+- **Any Node.js environment**
+
+### Cache Persistence:
+- ✅ Survives server restarts
+- ✅ Shared across all server instances (in production)
+- ✅ Works in serverless/edge environments
+- ✅ Backed by Next.js's built-in Data Cache system
+
 ## Server vs Client Caching Comparison
 
-| Aspect | Server-Side | Client-Side (React Query) |
-|--------|-------------|---------------------------|
+| Aspect | Server-Side ('use cache') | Client-Side (React Query) |
+|--------|---------------------------|---------------------------|
 | **Cache Location** | Server (shared) | Browser (per user) |
-| **Cache Persistence** | Across all users | Per user session |
-| **JavaScript Required** | No | Yes |
-| **Performance** | Better (server-close-to-API) | Good |
-| **SEO** | Excellent | Good |
+| **Cache Persistence** | ✅ Persistent | ❌ Session only |
+| **Production Ready** | ✅ Yes (Next.js 16+) | ✅ Yes |
+| **API Maturity** | ✅ Stable (v16) | ✅ Stable |
+| **Serverless** | ✅ Works perfectly | ✅ Works perfectly |
+| **Multi-instance** | ✅ Shared | ❌ Per-instance |
+| **JavaScript Required** | ✅ Yes (for UI) | ✅ Yes |
+| **SEO** | ✅ Excellent | ✅ Good |
 | **Real-time Updates** | Manual refresh | Automatic |
-| **Complexity** | Lower | Higher |
+| **Complexity** | Medium | Medium |
 | **Use Case** | Public data | User-specific data |
 
 ## Testing the Demo
 
 ### 1. No Cache Strategy
 1. Select "No Cache"
-2. Click "Refresh Page" multiple times
-3. **Result**: New value each time (always fresh)
+2. Click "Fetch Data" multiple times
+3. **Result**: New value each time (always fresh) - Badge shows "✓ Changed"
 
 ### 2. Force Cache Strategy
 1. Select "Force Cache"
-2. Click "Refresh Page"
-3. Wait any amount of time
-4. Click "Refresh Page" again
-5. **Result**: Same value (cached forever)
+2. Click "Fetch Data" (1st time)
+3. **Result**: Badge shows "✓ Changed"
+4. Click "Fetch Data" again immediately
+5. **Result**: Same value - Badge shows "⚠ Same as before (cached)"
+6. Wait any amount of time, click again
+7. **Result**: Still same value (cached forever)
 
 ### 3. Revalidate 10s Strategy
 1. Select "Revalidate 10s"
-2. Click "Refresh Page" - note the value
-3. Click "Refresh Page" again within 10 seconds
-4. **Result**: Same value (served from cache)
-5. Wait 10+ seconds
-6. Click "Refresh Page"
-7. **Result**: New value (cache expired, fetched fresh)
+2. Click "Fetch Data" - note the value
+3. **Result**: Badge shows "✓ Changed", countdown timer starts (10s)
+4. Click "Fetch Data" again within 10 seconds
+5. **Result**: Same value - Badge shows "⚠ Same as before (cached)"
+6. Wait for countdown to reach 0
+7. Click "Fetch Data"
+8. **Result**: New value - Badge shows "✓ Changed", timer resets
 
 ### 4. Revalidate 30s Strategy
 - Same as 10s but with 30-second window
 
+### 5. Clear Cache Button
+- Clears ALL cached entries
+- Resets API call counter
+- Resets previous/current data
+
 ## Key Implementation Details
 
-### Server Component (No 'use client')
+### Why Client Component?
+
+Unlike typical Server Components, we use a **Client Component** because:
+1. **State Management**: Need `useState` to track previous/current data
+2. **Live Timer**: Need `useEffect` for countdown
+3. **Interactive UI**: Buttons use `onClick` handlers
+4. **Better UX**: Matches React Query branch behavior
+
+**But data fetching still happens on the server via Server Actions!**
+
+### The Hybrid Approach
+
 ```typescript
-// This is a Server Component (default in Next.js 13+)
-export default async function Home({ searchParams }) {
-  // Can use async/await directly!
-  const data = await fetchDataWithStrategy(strategy);
+'use client'; // Client Component for interactivity
+
+export default function Home() {
+  // Client-side state
+  const [currentData, setCurrentData] = useState(null);
   
-  return <DataCard data={data} />;
+  const handleFetch = async () => {
+    // Server Action - runs on server!
+    const data = await fetchData(cacheStrategy);
+    
+    // Update client state
+    setCurrentData(data);
+  };
 }
 ```
 
-### Client Component (When Needed)
-```typescript
-'use client'; // Only when you need interactivity
+This gives us:
+- ✅ Server-side caching (production-ready)
+- ✅ Client-side interactivity (better UX)
+- ✅ Best of both worlds!
 
-export function CacheInfo({ strategy, dataAge, revalidateSeconds }) {
-  const [countdown, setCountdown] = useState(null);
-  
-  useEffect(() => {
-    // Live countdown timer
-    const interval = setInterval(() => {
-      const remaining = revalidateSeconds - dataAge;
-      setCountdown(Math.max(0, Math.floor(remaining)));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [dataAge, revalidateSeconds]);
-  
-  return (
-    <div>
-      {countdown > 0 ? `${countdown}s` : '✅ Ready to refresh!'}
-    </div>
-  );
-}
+### Cache Tags for Invalidation
+
+```typescript
+// Define cache with tags
+unstable_cache(
+  fetchFn,
+  ['my-cache-key'],
+  {
+    revalidate: 60,
+    tags: ['products', 'featured'], // Multiple tags
+  }
+);
+
+// Clear specific caches (Next.js 16 requires 2 arguments)
+revalidateTag('products', 'max'); // Marks 'products' as stale
+revalidateTag('featured', 'max'); // Marks 'featured' as stale
 ```
 
-**Note**: Only the countdown timer needs client-side JavaScript. Everything else is server-rendered!
+## Advantages of This Approach
 
-### URL-Based Strategy Selection
-```typescript
-// Using URL search params instead of React state
-<Link href="/?strategy=no-cache">No Cache</Link>
-<Link href="/?strategy=force-cache">Force Cache</Link>
-
-// Server component reads the strategy
-const strategy = searchParams.strategy || 'no-cache';
-```
-
-## Advantages of Server-Side Caching
-
-### 1. **Better Performance**
-- Server is typically closer to the data source
-- No client-side hydration needed
-- Smaller JavaScript bundle
+### 1. **Production Ready**
+- Uses Next.js's official Data Cache system
+- Persistent across deployments
+- Works in serverless environments
 
 ### 2. **Shared Cache**
 - One cache for all users
 - Reduces API calls significantly
 - Better for public data
 
-### 3. **SEO Friendly**
-- Content rendered on server
-- Fully indexable by search engines
-- Better Core Web Vitals
+### 3. **Better Performance**
+- Server-side caching is faster
+- Reduces client bundle size
+- No hydration needed for cached data
 
-### 4. **Simpler Code**
-- No cache management logic needed
-- No custom hooks required
-- Just use `fetch()` with options
+### 4. **Cache Tags**
+- Granular cache invalidation
+- Clear specific data, not everything
+- More control than manual cache
 
-### 5. **Security**
-- API keys stay on server
-- No sensitive data in client code
-- Server-side validation
+### 5. **Serverless Compatible**
+- Works on Vercel, AWS Lambda, etc.
+- Automatic cache distribution
+- No manual infrastructure needed
 
 ## When to Use Server-Side Caching
 
 ✅ **Good for:**
-- Public data (blog posts, products, etc.)
-- Data shared across users
+- Public data (blog posts, products, documentation)
+- Data shared across all users
 - SEO-important pages
 - Static or semi-static content
-- Performance-critical pages
+- High-traffic public APIs
+- Content that changes periodically
 
 ❌ **Not ideal for:**
 - User-specific data (shopping cart, preferences)
 - Real-time collaborative features
-- Frequently changing data
-- Data that needs instant updates
-
-## Combining Approaches
-
-You can use both server and client caching:
-
-```typescript
-// Server Component - fetch initial data
-async function Page() {
-  const initialData = await fetchData(); // Server cache
-  return <DataView initialData={initialData} />;
-}
-
-// Client Component - real-time updates
-'use client';
-function DataView({ initialData }) {
-  const { data } = useQuery({
-    queryKey: ['data'],
-    queryFn: fetchData,
-    initialData, // Use server data as initial
-  }); // Client cache
-  
-  return <div>{data.value}</div>;
-}
-```
+- Per-user personalization
+- Data that needs instant updates on user action
 
 ## Best Practices
 
-### 1. Choose the Right Strategy
-- Use `no-store` for user-specific data
-- Use `force-cache` for static content
-- Use `revalidate` for semi-static content
-
-### 2. Use Cache Tags for Invalidation
+### 1. Choose the Right Revalidation Time
 ```typescript
-fetch(url, {
-  next: {
-    revalidate: 60,
-    tags: ['products'], // Tag for invalidation
-  },
-});
+// Very static content
+revalidate: false // or 3600 (1 hour)
 
-// Later, invalidate all product caches
-revalidateTag('products');
+// Semi-static content
+revalidate: 60 // 1 minute
+
+// Frequently changing
+revalidate: 10 // 10 seconds
+
+// Real-time
+// Don't cache - use 'no-cache'
 ```
 
-### 3. Use revalidatePath for Page-Level Invalidation
+### 2. Use Descriptive Cache Keys
 ```typescript
-'use server';
-export async function updateProduct() {
-  // Update product in database
-  revalidatePath('/products'); // Revalidate products page
+// Bad
+['data']
+
+// Good
+['api-data-products-featured']
+```
+
+### 3. Tag Everything
+```typescript
+async function getCached() {
+  'use cache';
+  cacheTag('products', 'featured', 'homepage'); // Multiple tags
+  // Easy to invalidate: revalidateTag('products', 'max')
+  return await fetchData();
 }
 ```
 
 ### 4. Monitor Cache Performance
 ```typescript
-// Add timing information
 const start = Date.now();
-const data = await fetch(url);
+const data = await fetchDataWithStrategy(strategy);
 const duration = Date.now() - start;
 console.log(`Fetch took ${duration}ms`);
 ```
 
-## Learn More
-
-- [Next.js Data Fetching](https://nextjs.org/docs/app/building-your-application/data-fetching)
-- [Next.js Caching](https://nextjs.org/docs/app/building-your-application/caching)
-- [Server Actions](https://nextjs.org/docs/app/building-your-application/data-fetching/server-actions-and-mutations)
-
 ## Comparison with Other Branches
 
-- **main**: useRef - Manual client-side caching (learning)
-- **usereactquery**: React Query - Advanced client-side caching (production client-side)
-- **servercaching** (this): Next.js - Server-side caching (production server-side)
+| Branch | Approach | Cache Type | Production Ready | Complexity |
+|--------|----------|------------|------------------|------------|
+| **main** | useRef | Client (manual) | ❌ No (learning) | Low |
+| **usereactquery** | React Query | Client (library) | ✅ Yes | Medium |
+| **servercaching** | 'use cache' | Server (Next.js) | ✅ Yes (v16+) | Medium |
 
-Each approach has its place. Server-side caching is the **most performant** for public, shared data!
+### When to Use Each:
+
+- **main (useRef)**: Learning purposes only
+- **usereactquery**: User-specific data, dashboards, SPAs
+- **servercaching**: Public data, blogs, product catalogs, APIs
+
+## Troubleshooting
+
+### Build Error: "Route used `new Date()` inside a Client Component"
+
+**Problem**: Next.js 16 prerenders Client Components during build. Using `new Date()` or `Date.now()` without proper guards causes build errors.
+
+**Solution**: We implemented two fixes:
+
+1. **Add Suspense Boundary** in `app/layout.tsx`:
+```typescript
+import { Suspense } from 'react';
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>
+        <Suspense fallback={<div>Loading...</div>}>
+          {children}
+        </Suspense>
+      </body>
+    </html>
+  );
+}
+```
+
+2. **Add Client Mount Guard** in `app/page.tsx`:
+```typescript
+const [isMounted, setIsMounted] = useState(false);
+
+useEffect(() => {
+  setIsMounted(true);
+}, []);
+
+// Guard all Date usage
+const dataAge = currentData && isMounted 
+  ? (Date.now() - new Date(currentData.timestamp).getTime()) / 1000 
+  : 0;
+```
+
+This ensures dates are only calculated client-side after hydration, preventing build-time errors and hydration mismatches.
+
+### Error: "Unknown `cacheLife()` profile 'forever'"
+
+**Problem**: `cacheLife('forever')` is not a built-in profile.
+
+**Solution**: Use numeric values instead:
+```typescript
+cacheLife({
+  stale: 31536000, // 1 year in seconds
+  revalidate: 31536000,
+  expire: 31536000,
+})
+```
+
+### Error: "Expected 2 arguments, but got 1" for `revalidateTag`
+
+**Problem**: In Next.js 16, `revalidateTag` requires 2 arguments.
+
+**Solution**: Always provide the second argument (profile):
+```typescript
+// ❌ Old (deprecated)
+revalidateTag('api-data');
+
+// ✅ Correct (Next.js 16)
+revalidateTag('api-data', 'max'); // Recommended: stale-while-revalidate
+
+// Alternative: Immediate expiration
+revalidateTag('api-data', { expire: 0 });
+```
+
+The `'max'` profile is recommended for most use cases as it provides stale-while-revalidate semantics (serves stale content while fetching fresh data in the background).
+
+## Important API Notes
+
+### `revalidateTag` Signature (Next.js 16)
+
+In Next.js 16, `revalidateTag` requires **2 arguments**:
+
+```typescript
+revalidateTag(tag: string, profile: string | { expire?: number })
+```
+
+**Recommended profiles**:
+- `'max'` - Stale-while-revalidate (serves stale content while fetching fresh in background) ✅
+- `{ expire: 0 }` - Immediate expiration (blocking revalidation)
+
+The `'max'` profile is recommended for most use cases as it provides better user experience by avoiding loading states.
+
+## Learn More
+
+- [use cache Directive](https://nextjs.org/docs/app/api-reference/directives/use-cache) - Official documentation
+- [cacheLife Function](https://nextjs.org/docs/app/api-reference/functions/cacheLife) - Configure cache duration
+- [cacheTag Function](https://nextjs.org/docs/app/api-reference/functions/cacheTag) - Tag caches for invalidation
+- [revalidateTag Function](https://nextjs.org/docs/app/api-reference/functions/revalidateTag) - Invalidate cached data
+- [Server Actions](https://nextjs.org/docs/app/building-your-application/data-fetching/server-actions-and-mutations)
+- [Next.js Caching](https://nextjs.org/docs/app/building-your-application/caching)
+
+## Summary
+
+This implementation uses **Next.js 16+ Cache Components** (`use cache` directive) combined with **client-side state management** to provide:
+
+✅ **Modern, stable caching API** (`use cache` is production-ready in Next.js 16)  
+✅ **Simpler syntax** (no wrapper functions, just a directive!)  
+✅ **Persistent cache across deployments**  
+✅ **Serverless-compatible**  
+✅ **Better UX with client-side state**  
+✅ **Proper Suspense boundaries** (no build errors!)  
+✅ **Client mount guards** (no hydration mismatches!)  
+✅ **Best of both worlds!**
+
+Perfect for **public data** that needs to be **fast** and **scalable**! 🚀
+
+## Version History
+
+### v2.0 - Modern Cache Components (Current)
+- ✅ Migrated from `unstable_cache` to **`use cache`** directive
+- ✅ Updated to **Next.js 16.1.6**
+- ✅ Added **Suspense boundary** to fix prerendering errors
+- ✅ Added **client mount guards** for Date usage
+- ✅ Refactored to match **usereactquery** component structure
+- ✅ Production-ready with persistent cache
+- ✅ Clean, modern caching API
+
+### v1.0 - Initial Implementation
+- Used `unstable_cache` API (Next.js 15)
+- Manual in-memory Map cache for dev mode
+- Server Component with URL-based navigation
+- Had double-click refresh issues

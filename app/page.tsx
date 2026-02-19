@@ -14,6 +14,12 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [fetchCount, setFetchCount] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+
+  // Ensure component is mounted on client before using Date
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Update countdown timer
   useEffect(() => {
@@ -78,8 +84,8 @@ export default function Home() {
     }
   };
 
-  // Calculate if data is fresh or cached
-  const isFresh = currentData ? (() => {
+  // Calculate if data is fresh or cached (only on client after mount)
+  const isFresh = currentData && isMounted ? (() => {
     const now = Date.now();
     const apiTime = new Date(currentData.timestamp).getTime();
     const apiAge = (now - apiTime) / 1000;
@@ -88,7 +94,7 @@ export default function Home() {
 
   // Get cache info text
   const getCacheInfo = () => {
-    if (!currentData) return 'Click "Fetch Data" to begin';
+    if (!currentData || !isMounted) return 'Click "Fetch Data" to begin';
     
     const now = Date.now();
     const apiTime = new Date(currentData.timestamp).getTime();
@@ -138,8 +144,8 @@ export default function Home() {
           strategy={cacheStrategy}
           cacheInfo={getCacheInfo()}
           countdown={countdown}
-          dataAge={currentData ? (Date.now() - new Date(currentData.timestamp).getTime()) / 1000 : 0}
-          apiTimestamp={currentData?.timestamp || new Date().toISOString()}
+          dataAge={currentData && isMounted ? (Date.now() - new Date(currentData.timestamp).getTime()) / 1000 : 0}
+          apiTimestamp={currentData?.timestamp || (isMounted ? new Date().toISOString() : '')}
           isLoading={isLoading}
           fetchCount={fetchCount}
           onFetch={handleFetch}

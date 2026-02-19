@@ -28,6 +28,12 @@ npm run dev
 
 3. Open [http://localhost:3000](http://localhost:3000) in your browser
 
+## Requirements
+
+- **Node.js**: 18+ recommended
+- **Next.js**: 15.1.0+ (main branch), 16.1.6+ (servercaching branch)
+- **React**: 19+
+
 ## How to Use
 
 1. Select a caching strategy using the buttons
@@ -79,19 +85,30 @@ This project has **three branches** demonstrating different caching approaches:
 - **Best for**: Production client-side caching
 
 ### `servercaching` Branch - Server Components (Server-Side) ⚡
-- **Next.js Server Components** with built-in caching
+- **Next.js 16+ Cache Components** with `use cache` directive
 - 🚀 Highest performance - server-side shared cache
-- 🌐 SEO-friendly, zero client JavaScript for caching
+- 🌐 Production-ready with modern caching API
+- ✨ Live countdown timer and visual feedback
 - **Best for**: Production server-side caching (fastest!)
 
 ```bash
-# Try React Query version
+# Try React Query version (client-side caching)
 git checkout usereactquery
-npm install && npm run dev
+npm install
+npm run dev
 
-# Try Server Caching version
+# Try Server Caching version (Next.js 16+ required)
 git checkout servercaching
+npm install  # Installs Next.js 16.1.6
 npm run dev
 ```
 
-See `README-REACT-QUERY.md`, `README-SERVER-CACHING.md`, and `COMPARISON.md` for details.
+### Branch Comparison
+
+| Branch | Technology | Cache Location | Production Ready |
+|--------|-----------|----------------|------------------|
+| **main** | useRef | Client (manual) | ❌ Learning only |
+| **usereactquery** | React Query | Client (browser) | ✅ Yes |
+| **servercaching** | use cache (Next.js 16+) | Server (persistent) | ✅ Yes |
+
+See `README-REACT-QUERY.md`, `README-SERVER-CACHING.md`, and `COMPARISON.md` for detailed documentation.
