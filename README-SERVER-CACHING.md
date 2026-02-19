@@ -210,38 +210,6 @@ export async function fetchDataWithStrategy(strategy: CacheStrategy) {
 }
 ```
 
-## Why `use cache` over `unstable_cache`?
-
-The modern `use cache` directive (Next.js 16+) is **cleaner and more powerful** than the older `unstable_cache`:
-
-### Old Way (`unstable_cache`)
-```typescript
-const getCached = unstable_cache(
-  async () => fetchFromApi(),
-  ['cache-key'],
-  { revalidate: 10, tags: ['api-data'] }
-);
-```
-❌ Wrapper function syntax  
-❌ Manual cache key management  
-❌ "unstable" naming (scary!)
-
-### New Way (`use cache`)
-```typescript
-async function getCached() {
-  'use cache';
-  cacheTag('api-data');
-  cacheLife({ revalidate: 10 });
-  return await fetchFromApi();
-}
-```
-✅ **Simple directive** (like 'use client', 'use server')  
-✅ **More readable** and intuitive  
-✅ **Automatic cache key** generation  
-✅ **Stable API** (production-ready)  
-✅ **Better TypeScript** support  
-✅ **More flexible** (file, component, or function level)
-
 ## Caching Strategies Explained
 
 ### No Cache
@@ -392,15 +360,13 @@ This gives us:
 ### Cache Tags for Invalidation
 
 ```typescript
-// Define cache with tags
-unstable_cache(
-  fetchFn,
-  ['my-cache-key'],
-  {
-    revalidate: 60,
-    tags: ['products', 'featured'], // Multiple tags
-  }
-);
+// Define cache with tags using 'use cache'
+async function getCached() {
+  'use cache';
+  cacheTag('products', 'featured'); // Multiple tags
+  cacheLife({ revalidate: 60 });
+  return await fetchFn();
+}
 
 // Clear specific caches (Next.js 16 requires 2 arguments)
 revalidateTag('products', 'max'); // Marks 'products' as stale
@@ -620,19 +586,15 @@ This implementation uses **Next.js 16+ Cache Components** (`use cache` directive
 
 Perfect for **public data** that needs to be **fast** and **scalable**! 🚀
 
-## Version History
+## Implementation Notes
 
-### v2.0 - Modern Cache Components (Current)
-- ✅ Migrated from `unstable_cache` to **`use cache`** directive
-- ✅ Updated to **Next.js 16.1.6**
-- ✅ Added **Suspense boundary** to fix prerendering errors
-- ✅ Added **client mount guards** for Date usage
-- ✅ Refactored to match **usereactquery** component structure
-- ✅ Production-ready with persistent cache
-- ✅ Clean, modern caching API
+This implementation is built with **Next.js 16.1.6** and uses the modern **Cache Components** feature:
 
-### v1.0 - Initial Implementation
-- Used `unstable_cache` API (Next.js 15)
-- Manual in-memory Map cache for dev mode
-- Server Component with URL-based navigation
-- Had double-click refresh issues
+✅ **`use cache`** directive for clean, declarative caching  
+✅ **`cacheTag()`** for granular cache invalidation  
+✅ **`cacheLife()`** for flexible cache duration control  
+✅ **`revalidateTag(tag, 'max')`** for stale-while-revalidate invalidation  
+✅ **Suspense boundaries** for proper prerendering  
+✅ **Client mount guards** to prevent hydration mismatches  
+✅ **Component architecture** matching the usereactquery branch  
+✅ **Production-ready** with persistent, serverless-compatible cache
